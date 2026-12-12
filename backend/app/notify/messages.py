@@ -214,6 +214,70 @@ _MESSAGES: dict[str, dict[str, dict[str, str]]] = {
             "no_tasks": "⚠️ Nessun job PBS eseguito — controlla le pianificazioni su PVE/PBS",
         },
     },
+    "ar": {
+        "success": {"title": "✅ Joulenap — نجح النسخ الاحتياطي"},
+        "failure": {"title": "❌ Joulenap — فشل النسخ الاحتياطي"},
+        "aborted": {"title": "⚠️ Joulenap — أُلغي النسخ الاحتياطي"},
+        "gc": {
+            "success": "✅ Joulenap — نجح جمع البيانات المهملة",
+            "failure": "❌ Joulenap — فشل جمع البيانات المهملة",
+            "aborted": "⚠️ Joulenap — أُلغي جمع البيانات المهملة",
+        },
+        "verify": {
+            "success": "✅ Joulenap — نجح التحقق",
+            "failure": "❌ Joulenap — فشل التحقق",
+            "aborted": "⚠️ Joulenap — أُلغي التحقق",
+        },
+        "monitor": {
+            "success": "✅ Joulenap — اكتملت مهام PBS",
+            "failure": "❌ Joulenap — فشلت دورة المراقبة",
+            "aborted": "⚠️ Joulenap — أُلغيت دورة المراقبة",
+        },
+        "sync": {
+            "success": "✅ Joulenap — نجحت المزامنة",
+            "failure": "❌ Joulenap — فشلت المزامنة",
+            "aborted": "⚠️ Joulenap — أُلغيت المزامنة",
+        },
+        "missed": {
+            "title": "⚠️ Joulenap — فاتَ تشغيل مجدول",
+            "intro": "لم يُشغَّل مسار مجدول لأن Joulenap كان غير متصل عند موعده.",
+        },
+        "interrupted": {
+            "title": "⚠️ Joulenap — قطعت إعادة التشغيل أحد التشغيلات",
+            "intro": "أُعيد تشغيل Joulenap أثناء تشغيل جارٍ، فوُسم التشغيل بالفشل.",
+        },
+        "test": {
+            "title": "🔔 Joulenap — إشعار تجريبي",
+            "body": "إذا كنت تقرأ هذا، فالإشعارات مضبوطة بشكل صحيح.",
+        },
+        "_labels": {
+            "route": "المسار",
+            "pbs": "PBS",
+            "trigger": "طريقة البدء",
+            "trigger_scheduled": "مجدول",
+            "trigger_manual": "يدوي",
+            "duration": "المدة",
+            "guests": "الضيوف",
+            "failed": "فشل",
+            "datastore": "مخزن البيانات",
+            "used": "مستخدم",
+            "free": "متاح",
+            "error": "الخطأ",
+            "pbs_left_on": "⚠️ تُرك PBS قيد التشغيل — تحقق منه",
+            "awake_for": "مدة تشغيل PBS",
+            "missed_run": "التشغيل الفائت",
+            "last_run": "آخر تشغيل",
+            "next_run": "التشغيل المجدول التالي",
+            "run_no": "التشغيل",
+            "phase_backup": "النسخ الاحتياطي",
+            "phase_prune": "التقليم",
+            "phase_gc": "GC",
+            "phase_verify": "التحقق",
+            "phase_monitor": "المراقبة",
+            "tasks_observed": "مهام PBS المرصودة",
+            "no_tasks": "⚠️ لم تُشغَّل أي مهمة PBS — تحقق من الجداول في PVE/PBS",
+        },
+    },
 }
 
 #: Why a run failed, as ``str.format`` templates. A run's ``error`` is shown in **two**
@@ -281,6 +345,32 @@ _ERRORS: dict[str, dict[str, str]] = {
             "sincronizzazione {direction} {source} -> {target} fallita ({status}){reason}"
         ),
     },
+    "ar": {
+        "unexpected": "خطأ غير متوقع: {detail}",
+        "unknown": "خطأ غير متوقع",
+        "cancelled": "ألغاه المستخدم",
+        "cancelled_waiting": "أُلغي أثناء انتظار PBS '{pbs}'",
+        "interrupted": "انقطع — أُعيد تشغيل Joulenap أثناء التشغيل",
+        "pbs_missing": "المسار '{route}': لم يعد pbs '{pbs}' موجودًا",
+        "pbs_unreachable": (
+            "تعذّر الوصول إلى PBS '{pbs}' ({host}:{port}) بعد {attempts} محاولة إيقاظ "
+            "مدة كل منها {timeout} ث"
+        ),
+        "source_pve_missing": "لم يعد pve المصدر '{pve}' موجودًا",
+        "no_storage_mapping": (
+            "لا يوجد لـ pve '{pve}' تعيين تخزين إلى pbs '{pbs}' (Datacenter > Storage)"
+        ),
+        "no_guests": "pve '{pve}': لم يُحدَّد أي ضيف للنسخ الاحتياطي",
+        "datastore_full": (
+            "مخزن البيانات '{datastore}' على PBS '{pbs}' فيه {free}% فقط متاح "
+            "(المطلوب {threshold}% على الأقل)؛ تُخطّي النسخ الاحتياطي"
+        ),
+        "target_pbs_missing": "المسار '{route}': لم يعد pbs الهدف '{pbs}' موجودًا",
+        "sources_failed": "فشل النسخ الاحتياطي للمصادر: {sources}",
+        "unsupported_kind": "المسار '{route}': النوع '{kind}' غير مدعوم",
+        "unsupported_action": "إجراء الصيانة '{action}' غير مدعوم",
+        "sync_failed": "فشلت المزامنة {direction} {source} -> {target} ({status}){reason}",
+    },
 }
 
 #: Step ``detail`` strings Joulenap authored, i.e. the ones it can translate. The English
@@ -329,6 +419,26 @@ _DETAILS: dict[str, dict[str, str]] = {
         "tasks_observed": "{count} task osservati",
         "no_tasks_observed": "nessun task osservato",
         "interrupted": "Interrotto al riavvio",
+    },
+    "ar": {
+        "already_awake": "يعمل مسبقًا",
+        "woken": "أُوقظ عبر Wake-on-LAN",
+        "powered_off": "أُوقف تشغيله",
+        "suspended": "عُلّق",
+        "still_needed": "تُرك يعمل: ما زال تشغيل آخر يحتاجه",
+        "unmanaged": "تُرك يعمل: لا يدير Joulenap طاقة هذا الجهاز",
+        "busy": "تُرك يعمل: كانت مهمة ما تزال تعمل عليه",
+        "poweroff_failed": "تُرك يعمل: فشل أمر إيقاف التشغيل أو التعليق",
+        "left_on_run_failed": "تُرك يعمل للفحص: فشل التشغيل",
+        "left_on_by_request": "تُرك يعمل كما طُلب لهذا التشغيل",
+        "left_on": "تُرك قيد التشغيل",
+        "retention_empty": "لم تُضبط مدة احتفاظ لهذا المسار",
+        "gc_disabled": "GC معطّل لهذا المسار",
+        "verify_disabled": "التحقق معطّل لهذا المسار",
+        "free_space": "{free}% متاح ({avail} GB)",
+        "tasks_observed": "رُصدت {count} مهمة",
+        "no_tasks_observed": "لم تُرصد أي مهام",
+        "interrupted": "انقطع عند بدء التشغيل",
     },
 }
 
@@ -559,6 +669,12 @@ _KIND_LABEL = {
         "sync": "sincronizzazione",
         "external": "esterna",
         "verify": "verifica",
+    },
+    "ar": {
+        "backup": "نسخ احتياطي",
+        "sync": "مزامنة",
+        "external": "خارجي",
+        "verify": "تحقق",
     },
 }
 
