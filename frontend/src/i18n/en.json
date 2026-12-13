@@ -275,6 +275,7 @@
       "errNoDay": "Pick at least one day, or disable the route instead.",
       "errNoGuests": "No guest is selected, so this route would back up nothing.",
       "errAllExcluded": "Every guest is excluded, so this route would back up nothing.",
+      "errMixedGuestModes": "This route uses a different guest mode on each PVE, set in config.yaml. The editor has one mode for the whole route and would change them: edit this route in Settings → Advanced.",
       "errDuplicate": "A route with that name already exists.",
       "errSave": "Couldn't save the route.",
       "modeSnapshot": "Snapshot (no downtime)",
