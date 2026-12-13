@@ -81,12 +81,27 @@ class PbsPower:
         client.close()
 
     def poweroff(self) -> None:
-        """Issue the power command (poweroff or suspend). Fire-and-forget: the host drops
-        the connection as it goes down, so we don't wait for an exit status."""
+        """Issue the power command (poweroff or suspend) and catch a refusal.
+
+        A command the PBS refuses exits non-zero at once: ``systemctl suspend`` on hardware
+        without sleep support, or the forced command rejecting what it was sent. That raises.
+        The host dropping the connection as it goes down (no exit status, paramiko's -1), or
+        the command still running when the wait ends (``systemctl suspend`` can block until
+        resume), counts as sent."""
         client = self._connect()
         try:
-            client.exec_command(self.poweroff_command, timeout=self.timeout)
+            _stdin, stdout, _stderr = client.exec_command(
+                self.poweroff_command, timeout=self.timeout
+            )
+            channel = stdout.channel
+            if channel.status_event.wait(self.timeout) and channel.exit_status > 0:
+                raise PowerError(
+                    f"'{self.poweroff_command}' on {self.host} failed "
+                    f"(exit status {channel.exit_status})"
+                )
             log.info("Sent '%s' to %s", self.poweroff_command, self.host)
+        except PowerError:
+            raise
         except Exception as exc:
             raise PowerError(f"Poweroff command on {self.host} failed: {exc}") from exc
         finally:
