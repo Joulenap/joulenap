@@ -1131,3 +1131,30 @@ def test_a_multibyte_password_is_cut_on_bytes_not_characters():
 
     stored = hash_password("é" * 40)  # 80 bytes, truncated to 72 => 36 characters
     assert verify_password("é" * 36, stored) is True
+
+
+# --- cross-site requests (CSRF) ------------------------------------------------
+#
+# SameSite=lax still sends the session cookie on a *same-site* request, and another web UI
+# on the same IP (any port) is same-site. A plain HTML form there could POST to a body-less
+# endpoint here: run a route, rotate the API key, test notifications.
+
+
+@pytest.mark.parametrize("site", ["same-site", "cross-site"])
+def test_unsafe_request_from_another_site_is_refused(app_ctx, site):
+    client, app = app_ctx
+    before = app.state.config_store.config.app.api_key
+    r = client.post("/api/config/api-key", headers={"Sec-Fetch-Site": site})
+    assert r.status_code == 403
+    assert app.state.config_store.config.app.api_key == before
+
+
+@pytest.mark.parametrize("headers", [{"Sec-Fetch-Site": "same-origin"}, {}])
+def test_unsafe_request_from_our_own_page_or_a_script_is_allowed(app_ctx, headers):
+    client, _app = app_ctx
+    assert client.post("/api/config/api-key", headers=headers).status_code == 200
+
+
+def test_safe_request_from_another_site_is_allowed(app_ctx):
+    client, _app = app_ctx
+    assert client.get("/api/health", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
