@@ -1139,22 +1139,35 @@ def test_a_multibyte_password_is_cut_on_bytes_not_characters():
 # on the same IP (any port) is same-site. A plain HTML form there could POST to a body-less
 # endpoint here: run a route, rotate the API key, test notifications.
 
+# Browsers send Sec-Fetch-Site only to HTTPS or localhost, so the guard is a custom header our
+# SPA always sends and a foreign page can't add without a CORS preflight.
 
-@pytest.mark.parametrize("site", ["same-site", "cross-site"])
-def test_unsafe_request_from_another_site_is_refused(app_ctx, site):
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},  # a plain HTML form
+        {"Origin": "http://192.168.1.10:9000"},  # fetch from another port over plain HTTP
+        {"Sec-Fetch-Site": "same-site"},
+        {"Sec-Fetch-Site": "cross-site"},
+    ],
+)
+def test_unsafe_request_without_our_header_is_refused(app_ctx, headers):
     client, app = app_ctx
+    del client.headers["X-Requested-With"]
     before = app.state.config_store.config.app.api_key
-    r = client.post("/api/config/api-key", headers={"Sec-Fetch-Site": site})
+    r = client.post("/api/config/api-key", headers=headers)
     assert r.status_code == 403
     assert app.state.config_store.config.app.api_key == before
 
 
-@pytest.mark.parametrize("headers", [{"Sec-Fetch-Site": "same-origin"}, {}])
-def test_unsafe_request_from_our_own_page_or_a_script_is_allowed(app_ctx, headers):
+def test_unsafe_request_from_our_own_page_is_allowed(app_ctx):
     client, _app = app_ctx
-    assert client.post("/api/config/api-key", headers=headers).status_code == 200
+    assert client.headers["X-Requested-With"] == "joulenap"
+    assert client.post("/api/config/api-key").status_code == 200
 
 
 def test_safe_request_from_another_site_is_allowed(app_ctx):
     client, _app = app_ctx
+    del client.headers["X-Requested-With"]
     assert client.get("/api/health", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200

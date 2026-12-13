@@ -183,6 +183,8 @@ def _send_startup_alerts(
 
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Sent by frontend/src/api/client.ts on every request; required on every write.
+_SPA_HEADER = "x-requested-with"
 
 
 def create_app() -> FastAPI:
@@ -208,15 +210,13 @@ def create_app() -> FastAPI:
     )
 
     # CSRF: SameSite=lax still sends the cookie on a same-site request, and any other web UI
-    # on this IP (another port) is same-site, so a plain form there could POST here. The
-    # browser says where a request comes from; a client that sends no Sec-Fetch-Site (curl,
-    # a script) isn't a page riding the user's cookie, so it passes.
-    # ponytail: browsers without Sec-Fetch-Site (Safari < 16.4) aren't covered; add an
-    # Origin check if they ever matter.
+    # on this IP (another port) is same-site, so a plain form or fetch there could POST here.
+    # Our SPA sends a custom header on every request; a page on another origin can't add one
+    # without a CORS preflight, which this server never grants. Sec-Fetch-Site can't do this
+    # job: browsers send it only to HTTPS or localhost, not to http://<lan-ip>:8080.
     @app.middleware("http")
     async def refuse_cross_site_writes(request: Request, call_next):
-        site = request.headers.get("sec-fetch-site", "same-origin")
-        if request.method not in _SAFE_METHODS and site not in ("same-origin", "none"):
+        if request.method not in _SAFE_METHODS and _SPA_HEADER not in request.headers:
             return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
         return await call_next(request)
 
