@@ -197,7 +197,7 @@ maintenance:
 # are turned into Apprise URLs under the hood; use custom_urls for anything else.
 notifications:
   on_success: true
-  on_failure: true
+  on_failure: true          # also covers a successful run that left a PBS powered on
   telegram:
     enabled: false
     bot_token: ""
