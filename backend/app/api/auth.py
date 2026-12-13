@@ -76,6 +76,13 @@ def setup(
     timezone = body.timezone.strip()
 
     def apply(cfg) -> None:
+        # Checked again under the store lock: two setups could both pass the check above
+        # during the bcrypt, and the later one would replace the first account. Raising here
+        # writes nothing, since update() works on a copy.
+        if cfg.app.auth.password_hash:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="An account already exists"
+            )
         cfg.app.auth.username = body.username
         cfg.app.auth.password_hash = password_hash
         if timezone:
@@ -161,13 +168,21 @@ def update_account(
 ) -> UserInfo:
     """Change the admin username and (optionally) password. Auth-guarded, and gated on
     re-confirming the current password (defends against session-riding takeover)."""
-    if not security.verify_password(body.current_password, store.config.app.auth.password_hash):
+    checked_hash = store.config.app.auth.password_hash
+    if not security.verify_password(body.current_password, checked_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect"
         )
     password_hash = security.hash_password(body.password) if body.password else None
 
     def apply(cfg) -> None:
+        # The password may have changed since it was checked (another session, during the
+        # bcrypt). Then what was sent is no longer the current password, and letting this
+        # through would undo the revocation that change meant.
+        if cfg.app.auth.password_hash != checked_hash:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect"
+            )
         cfg.app.auth.username = body.username
         if password_hash is not None:
             cfg.app.auth.password_hash = password_hash
