@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -182,6 +182,9 @@ def _send_startup_alerts(
             log.exception("startup alert notification failed")
 
 
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
 def create_app() -> FastAPI:
     setup_logging()
     # Load (or first-run create) config before building the app: the session
@@ -203,6 +206,19 @@ def create_app() -> FastAPI:
         https_only=session_cfg.https_only,
         max_age=session_cfg.max_age_days * 86400,
     )
+
+    # CSRF: SameSite=lax still sends the cookie on a same-site request, and any other web UI
+    # on this IP (another port) is same-site, so a plain form there could POST here. The
+    # browser says where a request comes from; a client that sends no Sec-Fetch-Site (curl,
+    # a script) isn't a page riding the user's cookie, so it passes.
+    # ponytail: browsers without Sec-Fetch-Site (Safari < 16.4) aren't covered; add an
+    # Origin check if they ever matter.
+    @app.middleware("http")
+    async def refuse_cross_site_writes(request: Request, call_next):
+        site = request.headers.get("sec-fetch-site", "same-origin")
+        if request.method not in _SAFE_METHODS and site not in ("same-origin", "none"):
+            return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
+        return await call_next(request)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> JSONResponse:

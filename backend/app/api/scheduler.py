@@ -44,8 +44,9 @@ def toggle_scheduler(
     def apply(cfg) -> None:
         cfg.app.scheduler_enabled = payload.enabled
 
-    new_config = store.update(apply)
-    scheduler.rearm(new_config)
+    with store.lock:  # so a concurrent config save can't be re-armed over by a stale one
+        new_config = store.update(apply)
+        scheduler.rearm(new_config)
     return ToggleResponse(
         enabled=payload.enabled,
         next_runs=[

@@ -54,32 +54,33 @@ def _apply_config(
     # everything": an omitted section/field keeps its current value (a partial body can no
     # longer wipe secrets). Then resolve any ***REDACTED*** the client echoed back, and force
     # server-managed secrets (secret_key, password_hash, api_key) to the stored values.
-    base = store.config.model_dump(mode="python")
-    try:
-        merged = restore_secrets(deep_merge(base, incoming), store.config)
-    except RedactionError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    merged = enforce_server_managed(merged, store.config)
-    try:
-        new_config = Config.model_validate(merged)
-    except ValidationError as exc:
-        # 422 to mirror FastAPI's own body-validation responses.
-        raise validation_error(exc) from exc
+    with store.lock:
+        base = store.config.model_dump(mode="python")
+        try:
+            merged = restore_secrets(deep_merge(base, incoming), store.config)
+        except RedactionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        merged = enforce_server_managed(merged, store.config)
+        try:
+            new_config = Config.model_validate(merged)
+        except ValidationError as exc:
+            # 422 to mirror FastAPI's own body-validation responses.
+            raise validation_error(exc) from exc
 
-    # Reject a newly-set unparseable route cron before it can be persisted (BE-B1): the
-    # route would silently never fire, which is the failure mode hardest to notice.
-    old = store.config
-    check_route_crons(new_config, old)
-    check_pbs_macs(new_config, old)
+        # Reject a newly-set unparseable route cron before it can be persisted (BE-B1): the
+        # route would silently never fire, which is the failure mode hardest to notice.
+        old = store.config
+        check_route_crons(new_config, old)
+        check_pbs_macs(new_config, old)
 
-    try:
-        store.replace(new_config)
-    except OSError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
-        ) from exc
+        try:
+            store.replace(new_config)
+        except OSError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            ) from exc
 
-    scheduler.rearm(new_config)
+        scheduler.rearm(new_config)
     return redacted_dict(new_config)
 
 

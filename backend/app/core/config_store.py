@@ -59,6 +59,12 @@ class ConfigStore:
     def path(self) -> Path:
         return self._path
 
+    @property
+    def lock(self) -> threading.RLock:
+        """Hold this across a read-modify-write (read ``config``, build, ``replace``) so two
+        edits can't start from the same config and the later one drop the earlier."""
+        return self._lock
+
     def reload(self) -> Config:
         """Re-read config.yaml from disk (e.g. after an external edit)."""
         with self._lock:
@@ -66,18 +72,20 @@ class ConfigStore:
             return self._config
 
     def update(self, mutator: Callable[[Config], None]) -> Config:
-        """Mutate the config under lock and persist it. Raises if the write fails."""
+        """Mutate a copy of the config under lock, persist it, then make it live. Raises if
+        the write fails, and the live config is then unchanged."""
         with self._lock:
-            mutator(self._config)
-            save_config(self._config, self._path)
-            return self._config
+            config = self._config.model_copy(deep=True)
+            mutator(config)
+            return self.replace(config)
 
     def replace(self, config: Config) -> Config:
-        """Swap in a fully-built config and persist it."""
+        """Persist a fully-built config, then make it live. Raises if the write fails, and
+        the live config is then unchanged."""
         with self._lock:
+            save_config(config, self._path)
             self._config = config
-            save_config(self._config, self._path)
-            return self._config
+            return config
 
     def _persist_best_effort(self) -> None:
         try:
