@@ -19,11 +19,15 @@ def _known_host_key(monkeypatch):
     monkeypatch.setattr(power.ssh, "host_key_known", lambda host, port=22: True)
 
 
-def _mock_client(exit_status: int = 0):
-    """Build a fake SSHClient whose exec_command returns the given exit status."""
+def _mock_client(exit_status: int = 0, answered: bool = True):
+    """Build a fake SSHClient whose command ends with ``exit_status``. ``-1`` is paramiko's
+    "the channel closed without one" (the host went down mid-command); ``answered=False`` is
+    a command still running when the wait gives up."""
     client = mock.MagicMock()
     stdout = mock.MagicMock()
     stdout.channel.recv_exit_status.return_value = exit_status
+    stdout.channel.exit_status = exit_status
+    stdout.channel.status_event.wait.return_value = answered
     client.exec_command.return_value = (mock.MagicMock(), stdout, mock.MagicMock())
     return client
 
@@ -66,6 +70,28 @@ def test_poweroff_runs_command():
         PbsPower("10.0.0.12", poweroff_command="systemctl poweroff").poweroff()
     cmd = client.exec_command.call_args.args[0]
     assert cmd == "systemctl poweroff"
+    client.close.assert_called_once()
+
+
+def test_poweroff_refused_on_the_pbs_raises():
+    # `systemctl suspend` on hardware without S3, or the forced command refusing a command it
+    # doesn't know, exit 1 at once. Calling that "powered off" left the box running unreported.
+    client = _mock_client(exit_status=1)
+    with mock.patch("paramiko.SSHClient", return_value=client):
+        with pytest.raises(PowerError, match="exit status 1"):
+            PbsPower("10.0.0.12", poweroff_command="systemctl suspend").poweroff()
+    client.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "exit_status, answered",
+    [(-1, True), (0, False)],
+    ids=["connection-dropped-as-it-went-down", "still-running-when-the-wait-ended"],
+)
+def test_poweroff_without_a_failing_exit_status_counts_as_sent(exit_status, answered):
+    client = _mock_client(exit_status=exit_status, answered=answered)
+    with mock.patch("paramiko.SSHClient", return_value=client):
+        PbsPower("10.0.0.12").poweroff()
     client.close.assert_called_once()
 
 
