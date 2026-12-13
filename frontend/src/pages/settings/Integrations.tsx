@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, api } from '../../api/client'
@@ -9,8 +10,6 @@ type Dashboard = 'homepage' | 'glance' | 'homarr' | 'dashy'
 const DASHBOARDS: Dashboard[] = ['homepage', 'glance', 'homarr', 'dashy']
 
 const ns = 'settings.integrations'
-
-type TFunc = (key: string, opts?: Record<string, unknown>) => string
 
 // The endpoint URL uses the current origin so the snippet is copy-paste-ready.
 function endpointUrl(): string {
@@ -33,7 +32,7 @@ function endpointUrl(): string {
  * controls in Homarr's own English UI — translating those would send the user hunting for
  * a menu item that does not exist.
  */
-function snippet(dash: Dashboard, url: string, key: string, t: TFunc): string {
+function snippet(dash: Dashboard, url: string, key: string, t: TFunction): string {
   const iconUrl = `${window.location.origin}/assets/joulenap-icon.svg`
   const href = window.location.origin
   switch (dash) {

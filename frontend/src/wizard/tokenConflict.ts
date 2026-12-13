@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { api } from '../api/client'
 import { type DeviceRef, tokenConflictVictims } from '../utils/wizardFlow'
 
@@ -12,7 +13,7 @@ import { type DeviceRef, tokenConflictVictims } from '../utils/wizardFlow'
  */
 export async function tokenConflictMessage(
   host: string,
-  t: (key: string, params?: Record<string, unknown>) => string,
+  t: TFunction,
   pves: { id: string }[],
   pbss: DeviceRef[],
 ): Promise<string> {

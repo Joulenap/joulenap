@@ -160,7 +160,7 @@ export function DeviceModal({ kind, device, onClose, onSaved }: DeviceModalProps
           spellCheck={false}
           onChange={(e) => onChange(e.target.value)}
         />
-        {err && <span className="err-note">{err.message ?? t(err.key!, err.params)}</span>}
+        {err && <span className="err-note">{err.message ?? t(err.key!, err.params ?? {})}</span>}
         {!err && opts.help && <span className="help">{opts.help}</span>}
       </div>
     )
@@ -193,7 +193,7 @@ export function DeviceModal({ kind, device, onClose, onSaved }: DeviceModalProps
             </option>
           ))}
         </select>
-        {err && <span className="err-note">{err.message ?? t(err.key!, err.params)}</span>}
+        {err && <span className="err-note">{err.message ?? t(err.key!, err.params ?? {})}</span>}
         {!err && opts.help && <span className="help">{opts.help}</span>}
       </div>
     )
@@ -219,7 +219,7 @@ export function DeviceModal({ kind, device, onClose, onSaved }: DeviceModalProps
           value={String(value)}
           onChange={(e) => onChange(Math.max(min, Math.floor(Number(e.target.value)) || 0))}
         />
-        {err && <span className="err-note">{err.message ?? t(err.key!, err.params)}</span>}
+        {err && <span className="err-note">{err.message ?? t(err.key!, err.params ?? {})}</span>}
         {!err && opts.help && <span className="help">{opts.help}</span>}
       </div>
     )
@@ -254,7 +254,7 @@ export function DeviceModal({ kind, device, onClose, onSaved }: DeviceModalProps
       <div className="modal-bd">
         {banners.map((e, i) => (
           <div className="form-banner" key={i}>
-            {e.message ?? t(e.key!, e.params)}
+            {e.message ?? t(e.key!, e.params ?? {})}
           </div>
         ))}
 
