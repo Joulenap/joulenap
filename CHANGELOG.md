@@ -5,6 +5,53 @@ All notable changes to Joulenap are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0]
+
+### Added
+
+- Arabic translation of the whole interface and of the notifications: pick it under Settings,
+  Localization, or set `app.language: ar`. The layout stays left-to-right for now. Thanks to
+  @A-AL-ANAZI (#103).
+
+### Security
+
+- Write requests from other web pages are refused. Any other web UI on the same IP (another
+  port, common with host networking) could make the browser send a request to Joulenap with
+  your session: stop a run, start a route, rotate the API key, send test notifications. Every
+  POST, PUT, PATCH and DELETE now needs an `X-Requested-With` header that Joulenap's own pages
+  always send and a page on another origin cannot add, so this holds over plain HTTP and
+  behind a reverse proxy. If you script writes with a session cookie, add the header, for
+  example `-H 'X-Requested-With: script'` with curl. The API key is read-only and needs
+  nothing new (#104, #105).
+- The first-run setup and the account change check their condition again right before
+  saving. Two setups at the same moment could both succeed, the second replacing the first
+  account, and a session that knew the old password could change the account right after you
+  changed the password, keeping itself logged in (#109).
+
+### Fixed
+
+- A failed write of `config.yaml` (read-only mount, full disk) no longer leaves the change
+  active in memory until restart: the request fails and the running config stays as it was.
+  Two settings, route or device saves at the same moment can no longer overwrite each other
+  (#104).
+- The route editor no longer changes a route whose PVE sources use opposite guest modes, for
+  example "only 101 and 102" on one and "all but 300" on another. Such a route can only be
+  written in `config.yaml` or through the API, and saving it from the editor turned "all but
+  300" into "only 300". The editor now refuses to save it and points to Settings, Advanced
+  (#106).
+- With success notifications off, you are now still told when a backup worked but the PBS was
+  left powered on (power-off failed, or a task was still running): that warning now follows
+  `on_failure` too. A route with notifications off stays silent (#107).
+- A power-off or suspend that the PBS refuses, such as `systemctl suspend` on hardware without
+  sleep support, is reported as a failed power-off, with the usual "PBS left powered on"
+  warning, instead of as done. The manual power-off button shows the error too (#108).
+
+### Changed
+
+- Frontend dependencies updated: i18next 27.2.11, react-i18next 18.0.3, vite 8.4.1,
+  @vitejs/plugin-react 6.3.1, @codemirror/commands 6.11.2, @codemirror/lint 6.9.8,
+  @codemirror/view 6.44.2.
+
 ## [1.7.0]
 
 ### Added
@@ -914,7 +961,8 @@ Backup Server, all from a web UI.
 - Config-driven via `config.yaml` (pydantic-validated); secrets stay in `config.yaml` and are
   redacted from API responses.
 
-[Unreleased]: https://github.com/Joulenap/joulenap/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/Joulenap/joulenap/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/Joulenap/joulenap/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Joulenap/joulenap/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/Joulenap/joulenap/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/Joulenap/joulenap/compare/v1.5.0...v1.6.0
