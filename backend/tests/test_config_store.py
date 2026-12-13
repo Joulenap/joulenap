@@ -6,8 +6,9 @@ import threading
 
 import pytest
 
-from app.api import _config_edit
-from app.api.routes import create_route
+from app.api.config import _apply_config
+from app.api.devices import update_device
+from app.api.routes import create_route, delete_route, update_route
 from app.config import Route, load_config
 from app.core.config_store import ConfigStore
 
@@ -58,34 +59,68 @@ def _route(route_id: str) -> Route:
     )
 
 
-def test_two_concurrent_route_creations_both_survive(temp_config, monkeypatch):
-    """A reads the routes and is paused before saving; B creates its route meanwhile. Without
-    a lock around the whole read-modify-write, A then saves its stale list and B's route is
-    gone, from memory and from config.yaml."""
+def _rename_route(store, scheduler):
+    lab = store.config.routes[[r.id for r in store.config.routes].index("lab")]
+    update_route("lab", lab.model_copy(update={"name": "Lab renamed"}), store, scheduler)
+
+
+def _rename_pve(store, scheduler):
+    body = store.config.pves[0].model_dump(mode="python")
+    update_device("pves", "pve-alpha", {**body, "host": "192.0.2.99"}, store, scheduler)
+
+
+# Each writer A is paused after it has read the config and built its new one; B then creates a
+# route. A writer that doesn't hold ConfigStore.lock across the whole read-modify-write saves
+# its stale copy over B's and the new route is gone. ``a_wrote`` checks A's own edit landed.
+WRITERS = {
+    "create_route": (
+        lambda store, sch: create_route(_route("race-a"), store, sch),
+        lambda cfg: "race-a" in {r.id for r in cfg.routes},
+    ),
+    "update_route": (_rename_route, lambda cfg: "Lab renamed" in {r.name for r in cfg.routes}),
+    "delete_route": (
+        lambda store, sch: delete_route("lab", store, sch),
+        lambda cfg: "lab" not in {r.id for r in cfg.routes},
+    ),
+    "update_device": (_rename_pve, lambda cfg: cfg.pves[0].host == "192.0.2.99"),
+    "put_config": (
+        lambda store, sch: _apply_config({"app": {"language": "it"}}, store, sch),
+        lambda cfg: cfg.app.language == "it",
+    ),
+}
+
+
+@pytest.mark.parametrize("writer", list(WRITERS))
+def test_a_concurrent_edit_survives_every_config_writer(temp_config, monkeypatch, writer):
+    """Not covered here: delete_device (every fixture device is in use, so it 409s before
+    writing) and refresh_storages (needs a live PVE); both use the same ``with store.lock``."""
     store = ConfigStore.load_or_create(temp_config)
     scheduler = _NoScheduler()
+    write_a, a_wrote = WRITERS[writer]
     a_inside, go = threading.Event(), threading.Event()
-    real_check = _config_edit.check_route_crons
+    real_replace = store.replace
 
-    def check_and_pause_a(new_config, old_config):
-        if threading.current_thread().name == "A":
+    def pause_a_then_replace(config):
+        if threading.current_thread().name == "A" and not a_inside.is_set():
             a_inside.set()
             go.wait(5)
-        real_check(new_config, old_config)
+        return real_replace(config)
 
-    monkeypatch.setattr(_config_edit, "check_route_crons", check_and_pause_a)
+    monkeypatch.setattr(store, "replace", pause_a_then_replace)
     errors: list[BaseException] = []
 
-    def create(route_id: str) -> None:
+    def run(fn) -> None:
         try:
-            create_route(_route(route_id), store, scheduler)
+            fn()
         except BaseException as exc:  # surfaced by the assert below
             errors.append(exc)
 
-    a = threading.Thread(target=create, args=("race-a",), name="A")
+    a = threading.Thread(target=run, args=(lambda: write_a(store, scheduler),), name="A")
     a.start()
     assert a_inside.wait(5)
-    b = threading.Thread(target=create, args=("race-b",), name="B")
+    b = threading.Thread(
+        target=run, args=(lambda: create_route(_route("race-b"), store, scheduler),), name="B"
+    )
     b.start()
     b.join(0.5)  # with the lock B is still waiting here; without it B has already saved
     go.set()
@@ -93,5 +128,6 @@ def test_two_concurrent_route_creations_both_survive(temp_config, monkeypatch):
     b.join(5)
 
     assert not errors
-    assert {"race-a", "race-b"} <= {r.id for r in store.config.routes}
-    assert {"race-a", "race-b"} <= {r.id for r in load_config(temp_config).routes}
+    for cfg in (store.config, load_config(temp_config)):
+        assert "race-b" in {r.id for r in cfg.routes}
+        assert a_wrote(cfg)
