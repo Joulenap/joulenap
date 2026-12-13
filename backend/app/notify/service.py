@@ -178,7 +178,10 @@ class NotificationService:
             return NotifyReport(
                 sent=False, channels=0, skipped=True, reason=f"route '{ctx.route.id}' notify off"
             )
-        if run.status == RunStatus.SUCCESS and not n.on_success:
+        # A success that left a PBS burning power is also news of a failure kind: nobody else
+        # will switch that box off, so "only when something goes wrong" must still hear it.
+        left_on_alert = bool(ctx.left_on) and n.on_failure
+        if run.status == RunStatus.SUCCESS and not n.on_success and not left_on_alert:
             return NotifyReport(sent=False, channels=0, skipped=True, reason="on_success disabled")
         if run.status in (RunStatus.FAILURE, RunStatus.ABORTED) and not n.on_failure:
             return NotifyReport(sent=False, channels=0, skipped=True, reason="on_failure disabled")

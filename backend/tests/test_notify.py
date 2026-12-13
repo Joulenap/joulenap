@@ -1119,6 +1119,31 @@ def test_on_failure_off_does_not_silence_a_successful_run():
     assert _send(svc, cfg, _run(RunStatus.SUCCESS)).sent is True
 
 
+def test_a_success_that_left_the_pbs_on_follows_on_failure_too():
+    # "Notify me only when something goes wrong" (on_success off) must still hear that the
+    # backup worked but the box never powered off: nobody else will switch it off.
+    fake = FakeApprise()
+    cfg = _notifications_config()
+    cfg.notifications.on_success = False
+    svc = NotificationService(apprise_factory=lambda: fake)
+
+    report = _send(svc, cfg, _run(RunStatus.SUCCESS), left_on=["pbs-01"])
+
+    assert report.sent is True
+    assert "PBS left powered on" in fake.payload[1]
+
+
+def test_a_success_that_left_the_pbs_on_is_silent_only_with_both_toggles_off():
+    cfg = _notifications_config()
+    cfg.notifications.on_success = False
+    cfg.notifications.on_failure = False
+    svc = NotificationService(apprise_factory=FakeApprise)
+
+    report = _send(svc, cfg, _run(RunStatus.SUCCESS), left_on=["pbs-01"])
+
+    assert report.skipped is True and report.reason == "on_success disabled"
+
+
 def test_on_success_off_reports_the_full_skip_shape():
     cfg = _notifications_config()
     cfg.notifications.on_success = False
