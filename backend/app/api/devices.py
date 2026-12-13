@@ -107,13 +107,14 @@ def create_device(
     # placeholder, which GET then re-masks so the corruption is invisible until a
     # connection test fails with a 502 that gives no hint why.
     device = _validate(model, _resolve(body, {}))
-    if any(d.id == device.id for d in getattr(store.config, section)):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=f"Device '{device.id}' already exists"
+    with store.lock:
+        if any(d.id == device.id for d in getattr(store.config, section)):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=f"Device '{device.id}' already exists"
+            )
+        save_section(
+            store, scheduler, section, [*_dump(store, section), device.model_dump(mode="python")]
         )
-    save_section(
-        store, scheduler, section, [*_dump(store, section), device.model_dump(mode="python")]
-    )
     return redact(device.model_dump(mode="python"))
 
 
@@ -126,13 +127,14 @@ def update_device(
     scheduler: Scheduler = Depends(get_scheduler),
 ) -> dict[str, Any]:
     section, model = _kind(kind)
-    index = _find(store, section, device_id)
-    # Resolve ***REDACTED*** against *this* device's stored values: the client only ever
-    # echoes back a secret it didn't change.
-    device = _validate(model, _resolve(body, _dump(store, section)[index]))
-    devices = _dump(store, section)
-    devices[index] = device.model_dump(mode="python")
-    save_section(store, scheduler, section, devices)
+    with store.lock:
+        index = _find(store, section, device_id)
+        # Resolve ***REDACTED*** against *this* device's stored values: the client only ever
+        # echoes back a secret it didn't change.
+        device = _validate(model, _resolve(body, _dump(store, section)[index]))
+        devices = _dump(store, section)
+        devices[index] = device.model_dump(mode="python")
+        save_section(store, scheduler, section, devices)
     return redact(device.model_dump(mode="python"))
 
 
@@ -144,22 +146,23 @@ def delete_device(
     scheduler: Scheduler = Depends(get_scheduler),
 ) -> None:
     section, _model = _kind(kind)
-    index = _find(store, section, device_id)
-    used_by = _routes_using(store, section, device_id)
-    if used_by:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "message": (
-                    f"'{device_id}' is used by {len(used_by)} route(s). Change or delete them "
-                    "first — removing the device would break them."
-                ),
-                "routes": used_by,
-            },
-        )
-    devices = _dump(store, section)
-    del devices[index]
-    save_section(store, scheduler, section, devices)
+    with store.lock:
+        index = _find(store, section, device_id)
+        used_by = _routes_using(store, section, device_id)
+        if used_by:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": (
+                        f"'{device_id}' is used by {len(used_by)} route(s). Change or delete them "
+                        "first — removing the device would break them."
+                    ),
+                    "routes": used_by,
+                },
+            )
+        devices = _dump(store, section)
+        del devices[index]
+        save_section(store, scheduler, section, devices)
 
 
 # --- test --------------------------------------------------------------------
@@ -271,10 +274,13 @@ def refresh_storages(
     except ConnectorError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
-    linked = match_storages_to_pbss(storages, store.config.pbss)
-    devices = _dump(store, "pves")
-    devices[index]["storages"] = linked
-    save_section(store, scheduler, "pves", devices)
+    with store.lock:
+        # Found again: the PVE may have been edited or deleted while we were connected.
+        index = _find(store, "pves", pve_id)
+        linked = match_storages_to_pbss(storages, store.config.pbss)
+        devices = _dump(store, "pves")
+        devices[index]["storages"] = linked
+        save_section(store, scheduler, "pves", devices)
     return StoragesResult(storages=linked)
 
 

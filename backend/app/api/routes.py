@@ -38,9 +38,7 @@ def _index(config, route_id: str) -> int:
     for i, route in enumerate(config.routes):
         if route.id == route_id:
             return i
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND, detail=f"No route '{route_id}'"
-    )
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No route '{route_id}'")
 
 
 @router.get("")
@@ -54,12 +52,13 @@ def create_route(
     store: ConfigStore = Depends(get_config_store),
     scheduler: Scheduler = Depends(get_scheduler),
 ) -> dict[str, Any]:
-    if any(r.id == route.id for r in store.config.routes):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=f"Route '{route.id}' already exists"
-        )
-    routes = [*_dump(store.config), route.model_dump(mode="python")]
-    save_section(store, scheduler, "routes", routes)
+    with store.lock:
+        if any(r.id == route.id for r in store.config.routes):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=f"Route '{route.id}' already exists"
+            )
+        routes = [*_dump(store.config), route.model_dump(mode="python")]
+        save_section(store, scheduler, "routes", routes)
     return route.model_dump(mode="python")
 
 
@@ -72,10 +71,11 @@ def update_route(
 ) -> dict[str, Any]:
     """Replace one route. The body's ``id`` wins — renaming a route is a delete + create as
     far as history is concerned (past runs keep the old id and their denormalised name)."""
-    index = _index(store.config, route_id)
-    routes = _dump(store.config)
-    routes[index] = route.model_dump(mode="python")
-    save_section(store, scheduler, "routes", routes)
+    with store.lock:
+        index = _index(store.config, route_id)
+        routes = _dump(store.config)
+        routes[index] = route.model_dump(mode="python")
+        save_section(store, scheduler, "routes", routes)
     return route.model_dump(mode="python")
 
 
@@ -87,10 +87,11 @@ def delete_route(
 ) -> None:
     """Delete a route. No guard: nothing references a route, and its run history survives
     (``runs.route_name`` is denormalised precisely so old runs still read correctly)."""
-    index = _index(store.config, route_id)
-    routes = _dump(store.config)
-    del routes[index]
-    save_section(store, scheduler, "routes", routes)
+    with store.lock:
+        index = _index(store.config, route_id)
+        routes = _dump(store.config)
+        del routes[index]
+        save_section(store, scheduler, "routes", routes)
 
 
 class RunOptions(BaseModel):
