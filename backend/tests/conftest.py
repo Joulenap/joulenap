@@ -35,6 +35,21 @@ def no_leaked_threads():
         assert not thread.is_alive(), f"test leaked a live thread: {thread.name}"
 
 
+@pytest.fixture(autouse=True)
+def test_client_is_our_spa(monkeypatch):
+    """Every TestClient sends the header our SPA sends, which the CSRF guard in main.py needs
+    on every write. The CSRF tests drop it from ``client.headers`` to play a foreign page."""
+    from starlette.testclient import TestClient
+
+    orig = TestClient.__init__
+
+    def init(self, *args, **kwargs):
+        orig(self, *args, **kwargs)
+        self.headers["X-Requested-With"] = "joulenap"
+
+    monkeypatch.setattr(TestClient, "__init__", init)
+
+
 @pytest.fixture
 def temp_db(tmp_path: Path, monkeypatch):
     """Point the DB at a throwaway file and (re)initialise the schema."""

@@ -78,7 +78,11 @@ async function req<T>(method: string, path: string, body?: unknown, timeoutMs = 
     res = await fetch('/api' + path, {
       method,
       credentials: 'same-origin',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      // X-Requested-With: the backend refuses writes without it (its CSRF guard, main.py).
+      headers: {
+        'X-Requested-With': 'joulenap',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })

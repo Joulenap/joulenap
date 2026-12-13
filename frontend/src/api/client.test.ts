@@ -132,6 +132,8 @@ test('a body is JSON-encoded and announced as JSON', async () => {
     assert.equal(calls[0].url, '/api/login')
     assert.equal(calls[0].method, 'POST')
     assert.equal(calls[0].headers.get('content-type'), 'application/json')
+    // Without it the backend's CSRF guard refuses every write with 403.
+    assert.equal(calls[0].headers.get('x-requested-with'), 'joulenap')
     assert.deepEqual(JSON.parse(calls[0].body as string), {
       username: 'admin',
       password: 'secret12',
