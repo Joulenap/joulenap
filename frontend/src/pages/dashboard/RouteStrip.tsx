@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
@@ -219,7 +220,7 @@ function badgeStyle(status: string) {
 }
 
 /** The second line of the middle column: what this route actually does, per kind. */
-function routeDetail(route: Route, t: (k: string, o?: Record<string, unknown>) => string): string {
+function routeDetail(route: Route, t: TFunction): string {
   const parts: string[] = []
   if (route.kind === 'backup') {
     // A mixed-mode route can only come from a hand-edited config; the first narrowed source

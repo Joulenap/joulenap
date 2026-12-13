@@ -9,7 +9,7 @@ export type ErrorFor = (field: string) => DeviceError | undefined
 /** Render a `DeviceError` — either an i18n key this form raised, or verbatim backend prose. */
 export function ErrorText({ error }: { error: DeviceError }) {
   const { t } = useTranslation()
-  return <span className="err-note">{error.message ?? t(error.key!, error.params)}</span>
+  return <span className="err-note">{error.message ?? t(error.key!, error.params ?? {})}</span>
 }
 
 interface FieldProps {
