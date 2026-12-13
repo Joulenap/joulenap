@@ -10,6 +10,7 @@ import { TIMEZONES } from '../../utils/timezones'
 const LANGS = [
   { value: 'en', label: 'English' },
   { value: 'it', label: 'Italiano' },
+  { value: 'ar', label: 'العربية' },
 ]
 
 const ns = 'settings.account'

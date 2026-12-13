@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import ar from './ar.json' with { type: 'json' }
 import en from './en.json' with { type: 'json' }
 import it from './it.json' with { type: 'json' }
 
@@ -16,6 +17,7 @@ function flatten(pack: Pack, prefix = '', out: Record<string, string> = {}) {
 
 const EN = flatten(en as Pack)
 const IT = flatten(it as Pack)
+const AR = flatten(ar as Pack)
 
 // A key present in only one pack does not fail the build, and i18next silently falls back
 // to English mid-sentence — so this is the only thing that catches it.
@@ -27,6 +29,7 @@ test('no translation is empty', () => {
   for (const [pack, name] of [
     [EN, 'en'],
     [IT, 'it'],
+    [AR, 'ar'],
   ] as const)
     for (const [key, value] of Object.entries(pack))
       assert.ok(value.trim() !== '', `${name}.json: ${key} is empty`)
@@ -50,4 +53,29 @@ test('plural keys come in complete sets and interpolate {{count}}', () => {
   for (const base of bases)
     for (const pack of [EN, IT])
       assert.match(pack[`${base}_other`], /\{\{count\}\}/, `${base}_other must interpolate {{count}}`)
+})
+
+// Arabic has six CLDR plural categories, so each English plural base becomes zero/one/two/
+// few/many/other there. Everything else must match the English keys one for one.
+const AR_SUFFIXES = ['_zero', '_one', '_two', '_few', '_many', '_other']
+const PLURAL = /_(zero|one|two|few|many|other)$/
+
+test('ar holds the same keys as en, with the full Arabic plural set', () => {
+  const enBases = new Set(
+    Object.keys(EN)
+      .filter((k) => PLURAL.test(k))
+      .map((k) => k.replace(PLURAL, '')),
+  )
+  const plain = (pack: Record<string, string>) =>
+    Object.keys(pack)
+      .filter((k) => !enBases.has(k.replace(PLURAL, '')))
+      .sort()
+  assert.deepEqual(plain(AR), plain(EN))
+  const expected = [...enBases].flatMap((b) => AR_SUFFIXES.map((s) => b + s)).sort()
+  const actual = Object.keys(AR)
+    .filter((k) => enBases.has(k.replace(PLURAL, '')))
+    .sort()
+  assert.deepEqual(actual, expected)
+  for (const base of enBases)
+    assert.match(AR[`${base}_other`], /\{\{count\}\}/, `ar ${base}_other must interpolate {{count}}`)
 })

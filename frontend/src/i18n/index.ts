@@ -1,5 +1,6 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import ar from './ar.json' with { type: 'json' }
 import en from './en.json' with { type: 'json' }
 import it from './it.json' with { type: 'json' }
 
@@ -7,6 +8,7 @@ import it from './it.json' with { type: 'json' }
 // app.language from the backend config; AuthGate calls i18n.changeLanguage once loaded.
 i18n.use(initReactI18next).init({
   resources: {
+    ar: { translation: ar },
     en: { translation: en },
     it: { translation: it },
   },

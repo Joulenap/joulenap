@@ -5,7 +5,7 @@
 # =====================================================================
 
 app:
-  language: en              # UI language: en, it, ...
+  language: en              # UI language: en, it, ar, ...
   theme: dark               # dark | light — also switchable from the header toggle
   port: 8080                # web UI port
   scheduler_enabled: true   # global kill-switch: false arms no route at all (manual runs
