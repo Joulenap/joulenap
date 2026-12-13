@@ -87,6 +87,13 @@ export interface RouteDraft {
    * `guests.mode: 'all'`, so it resolves without a guest list either.
    */
   selection: Record<string, number[]>
+  /**
+   * The stored route gives its PVE sources opposite modes (include on one, exclude on another),
+   * which only config.yaml or the API can write. The form has one mode switch, so saving would
+   * reread one source's list in the other's mode and turn "all but 300" into "only 300":
+   * validateDraft refuses such a draft instead.
+   */
+  mixedGuestModes: boolean
   time: string
   days: boolean[]
   /** A cron pinned by a 0.9 migration. When set it wins and the schedule renders read-only. */
@@ -231,6 +238,7 @@ export function draftFromRoute(route: Route | null, pbss: PbsDevice[]): RouteDra
       onWake: 'external',
       guestMode: 'all',
       selection: {},
+      mixedGuestModes: false,
       time: '04:00',
       days: Array(7).fill(true),
       cron: '',
@@ -241,11 +249,13 @@ export function draftFromRoute(route: Route | null, pbss: PbsDevice[]): RouteDra
   }
   const selection: Record<string, number[]> = {}
   let narrowed: 'include' | 'exclude' | null = null
+  let mixedGuestModes = false
   for (const source of route.sources) {
     // A source left on "all" gets no entry, which is how the draft spells "everything".
     if (source.guests.mode === 'all') continue
     selection[source.pve] = [...source.guests.list]
     narrowed ??= source.guests.mode
+    if (source.guests.mode !== narrowed) mixedGuestModes = true
   }
   return {
     id: route.id,
@@ -261,11 +271,12 @@ export function draftFromRoute(route: Route | null, pbss: PbsDevice[]): RouteDra
         : route.sources.map((s) => pveNodeId(s.pve)),
     target: route.target,
     onWake: route.kind === 'verify' ? 'verify' : 'external',
-    // A route mixing per-source modes can only come from a hand-edited config.yaml; the form
-    // has one switch, so it takes the mode of the first narrowed source and the untouched
-    // sources stay "all" until you narrow them too.
+    // The form has one switch, so it takes the mode of the first narrowed source and the
+    // untouched sources stay "all" until you narrow them too. Two narrowed sources in opposite
+    // modes can't be shown that way: see mixedGuestModes.
     guestMode: narrowed ?? 'all',
     selection,
+    mixedGuestModes,
     time: route.schedule.time,
     days: [...route.schedule.days],
     cron: route.schedule.cron,
@@ -388,6 +399,10 @@ export function validateDraft(
 
   if (!draft.cron && !draft.days.some(Boolean)) {
     errors.push({ field: 'days', key: 'dashboard.routeModal.errNoDay' })
+  }
+
+  if (kind === 'backup' && draft.mixedGuestModes) {
+    errors.push({ field: 'guests', key: 'dashboard.routeModal.errMixedGuestModes' })
   }
 
   if (kind === 'backup' && draft.guestMode === 'include') {

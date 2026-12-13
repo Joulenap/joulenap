@@ -246,6 +246,26 @@ test('an include-list route round-trips through the draft unchanged', () => {
   assert.deepEqual(draftToRoute(d, []).sources, original.sources)
 })
 
+test('a route mixing include and exclude across sources is never saved with one mode for both', () => {
+  // Only config.yaml or the API can write one. The form has a single mode switch, and saving
+  // it used to turn "every guest but 300" into "only 300" on the second PVE.
+  const original = route('mixed', {
+    sources: [
+      { pve: 'pve-a', guests: { mode: 'include', list: [101, 102] } },
+      { pve: 'pve-b', guests: { mode: 'exclude', list: [300] } },
+    ],
+  })
+  const d = draftFromRoute(original, [])
+  assert.deepEqual(validateDraft(d, [], []), [
+    { field: 'guests', key: 'dashboard.routeModal.errMixedGuestModes' },
+  ])
+})
+
+test('one narrowed source next to one on "all" is not a mixed route', () => {
+  const d = draftFromRoute(route('lab', { sources: [src('pve-a', [101]), src('pve-b')] }), [])
+  assert.equal(d.mixedGuestModes, false)
+})
+
 test('Selection mode leaves an untouched source on "all" instead of saving an empty list', () => {
   // Guest lists load asynchronously; a source the user never narrowed must not become
   // "back up nothing" just because its listing had not arrived.
